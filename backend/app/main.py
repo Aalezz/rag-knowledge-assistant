@@ -50,7 +50,9 @@ def create_app(settings: Settings | None = None, llm=None, dense=None) -> FastAP
             app.state.retriever,
             ConversationMemory(redis, settings.session_ttl_seconds, settings.history_turns),
             AnswerCache(redis, settings.cache_ttl_seconds),
-            llm or ClaudeLLM(settings.anthropic_api_key, settings.llm_model, settings.max_output_tokens),
+            llm or ClaudeLLM(
+                settings.anthropic_api_key, settings.llm_model, settings.max_output_tokens, settings.anthropic_base_url
+            ),
             settings.top_k,
         )
         yield

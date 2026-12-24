@@ -12,8 +12,8 @@ class Usage:
 
 
 class ClaudeLLM:
-    def __init__(self, api_key: str, model: str, max_tokens: int):
-        self._client = AsyncAnthropic(api_key=api_key, max_retries=2, timeout=60)
+    def __init__(self, api_key: str, model: str, max_tokens: int, base_url: str = ""):
+        self._client = AsyncAnthropic(api_key=api_key, base_url=base_url or None, max_retries=2, timeout=60)
         self.model, self._max_tokens = model, max_tokens
 
     async def stream(self, system: str, messages: list[dict], usage: Usage) -> AsyncIterator[str]:

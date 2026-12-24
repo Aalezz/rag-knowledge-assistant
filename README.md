@@ -2,7 +2,9 @@
 
 Ask questions about your PDF, DOCX and TXT files in Arabic or English. Answers stream from Claude and cite the page and, for regulations, the article (المادة) they came from.
 
-**[Try the Arabic search in your browser](https://aalezz.github.io/demos/arabic-search/)**. The demo runs the search step only. Answers need the full app and an Anthropic API key.
+**[Try the Arabic search in your browser](https://aalezz.github.io/demos/arabic-search/)**. The demo runs the search step only.
+
+**[Run the whole assistant in Colab](https://colab.research.google.com/github/Aalezz/rag-knowledge-assistant/blob/main/colab.ipynb)**. It starts the real backend with a free local model, so you need no API key.
 
 **Stack:** FastAPI · Claude · hybrid search (BM25 + ChromaDB) · Redis · React · Docker · Prometheus metrics · GitHub Actions
 
@@ -52,6 +54,8 @@ docker compose up --build
 ```
 
 Open http://localhost:3000. The API docs are at http://localhost:8000/docs. The first start downloads the embedding model.
+
+**Free, with a local model.** The backend also works with [Ollama](https://ollama.com/download), which answers the same API calls as Claude. Install it, run `ollama pull gemma3:12b`, and use the three lines marked in `.env.example`. Answers are weaker than Claude's.
 
 Without Docker, with Redis on port 6379:
 

@@ -4,8 +4,6 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from anthropic import AsyncAnthropic
-
 from app.core.generation.llm import ClaudeLLM, Usage
 
 EVENTS = [
@@ -38,8 +36,8 @@ def test_streams_text_and_counts_tokens():
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    llm, usage = ClaudeLLM("test-key", "claude-sonnet-5-6", 50), Usage()
-    llm._client = AsyncAnthropic(api_key="test-key", base_url=f"http://127.0.0.1:{server.server_port}")
+    llm = ClaudeLLM("test-key", "claude-sonnet-5-6", 50, base_url=f"http://127.0.0.1:{server.server_port}")
+    usage = Usage()
 
     async def collect():
         return [t async for t in llm.stream("system", [{"role": "user", "content": "hi"}], usage)]

@@ -5,6 +5,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     anthropic_api_key: str = ""
+    # Leave empty for Claude. Set it to use another server that speaks the same API, such as a local Ollama.
+    anthropic_base_url: str = ""
     llm_model: str = "claude-sonnet-5-6"
     max_output_tokens: int = 1024
 
