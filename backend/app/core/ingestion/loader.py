@@ -1,21 +1,34 @@
-from langchain.document_loaders import PyPDFLoader, Docx2txtLoader, TextLoader
-from langchain.schema import Document
+"""Extract text from uploaded documents, one entry per page."""
 from pathlib import Path
 
+import docx
+from pypdf import PdfReader
 
-class DocumentLoader:
-    LOADERS = {
-        ".pdf":  PyPDFLoader,
-        ".docx": Docx2txtLoader,
-        ".txt":  TextLoader,
-    }
+SUPPORTED = {".pdf", ".docx", ".txt"}
 
-    def load(self, file_path: str) -> list[Document]:
-        ext = Path(file_path).suffix.lower()
-        loader_cls = self.LOADERS.get(ext)
-        if not loader_cls:
-            raise ValueError(f"Unsupported file type: {ext}")
-        docs = loader_cls(file_path).load()
-        for doc in docs:
-            doc.metadata["source"] = Path(file_path).name
-        return docs
+
+class UnreadableDocument(ValueError):
+    """The file type is unsupported, damaged or contains no text."""
+
+
+def load_pages(path: str) -> list[tuple[int, str]]:
+    suffix = Path(path).suffix.lower()
+    if suffix not in SUPPORTED:
+        raise UnreadableDocument(f"Unsupported file type '{suffix}'. Use PDF, DOCX or TXT.")
+    try:
+        if suffix == ".pdf":
+            pages = [(i, page.extract_text() or "") for i, page in enumerate(PdfReader(path).pages, start=1)]
+        elif suffix == ".docx":
+            document = docx.Document(path)
+            lines = [p.text for p in document.paragraphs]
+            for table in document.tables:
+                lines += [" | ".join(cell.text for cell in row.cells) for row in table.rows]
+            pages = [(1, "\n".join(lines))]
+        else:
+            pages = [(1, Path(path).read_text(encoding="utf-8-sig"))]
+    except Exception as error:
+        raise UnreadableDocument("The file could not be read. It may be damaged or password-protected.") from error
+    pages = [(number, text) for number, text in pages if text.strip()]
+    if not pages:
+        raise UnreadableDocument("No text found. Scanned documents need OCR before upload.")
+    return pages
