@@ -10,6 +10,10 @@ def test_attached_articles_and_conjunctions_match():
     assert tokenize("العامل") == tokenize("والعامل") == tokenize("بالعامل") == tokenize("للعامل") == tokenize("عامل")
 
 
+def test_accusative_ending_does_not_hide_a_word():
+    assert tokenize("تأمينًا صحيًا") == tokenize("تأميناً صحياً") == tokenize("التأمين الصحي")
+
+
 def test_english_is_left_alone():
     assert tokenize("Annual Leave") == ["annual", "leave"]
 

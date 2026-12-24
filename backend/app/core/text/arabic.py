@@ -8,6 +8,7 @@ the light10 rules (Larkey, Ballesteros & Connell, 2007).
 import re
 
 _DIACRITICS = re.compile(r"[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]")
+_TANWEEN_ALEF = re.compile(r"\u064B\u0627|\u0627\u064B")  # the ending of "تأمينًا", which is "تأمين" plus case
 _TOKEN = re.compile(r"[^\W_]+", re.UNICODE)
 _ARABIC = re.compile(r"[\u0621-\u064A]")
 _FOLD = str.maketrans(
@@ -27,7 +28,7 @@ STOPWORDS = frozenset(
 
 def normalize(text: str) -> str:
     """Remove diacritics and fold letter and digit variants."""
-    return _DIACRITICS.sub("", text).translate(_FOLD).lower()
+    return _DIACRITICS.sub("", _TANWEEN_ALEF.sub("", text)).translate(_FOLD).lower()
 
 
 def light_stem(token: str) -> str:

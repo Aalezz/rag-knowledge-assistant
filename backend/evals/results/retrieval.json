@@ -5,37 +5,37 @@
   "questions": 10414,
   "methods": {
     "bm25, split on spaces": {
-      "recall@1": 0.6969,
+      "recall@1": 0.697,
       "recall@5": 0.8437,
       "recall@5_ci95": [
         0.8363,
         0.8508
       ],
-      "recall@10": 0.876,
+      "recall@10": 0.8761,
       "mrr@10": 0.7615,
-      "ms_per_query": 3.13
+      "ms_per_query": 3.32
     },
     "bm25, normalised": {
-      "recall@1": 0.7685,
-      "recall@5": 0.9065,
+      "recall@1": 0.769,
+      "recall@5": 0.907,
       "recall@5_ci95": [
-        0.9004,
-        0.9124
+        0.9008,
+        0.9127
       ],
-      "recall@10": 0.932,
-      "mrr@10": 0.8284,
-      "ms_per_query": 0.54
+      "recall@10": 0.9334,
+      "mrr@10": 0.8289,
+      "ms_per_query": 0.52
     },
     "bm25, normalised + light stemming": {
-      "recall@1": 0.7822,
-      "recall@5": 0.9221,
+      "recall@1": 0.7832,
+      "recall@5": 0.9225,
       "recall@5_ci95": [
-        0.917,
-        0.9273
+        0.9172,
+        0.9276
       ],
-      "recall@10": 0.949,
-      "mrr@10": 0.844,
-      "ms_per_query": 1.0
+      "recall@10": 0.9508,
+      "mrr@10": 0.8447,
+      "ms_per_query": 1.03
     }
   }
 }
