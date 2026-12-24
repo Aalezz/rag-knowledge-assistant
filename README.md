@@ -2,6 +2,8 @@
 
 Ask questions about your PDF, DOCX and TXT files in Arabic or English. Answers stream from Claude and cite the page and, for regulations, the article (المادة) they came from.
 
+**[Try the Arabic search in your browser](https://aalezz.github.io/demos/arabic-search/)**. The demo runs the search step only. Answers need the full app and an Anthropic API key.
+
 **Stack:** FastAPI · Claude · hybrid search (BM25 + ChromaDB) · Redis · React · Docker · Prometheus metrics · GitHub Actions
 
 ## Results
@@ -11,8 +13,8 @@ Retrieval on **10,414 Arabic questions** over **5,731 passages** of Saudi regula
 | Lexical search | Recall@1 | Recall@5 | MRR@10 |
 |---|---|---|---|
 | Split on spaces | 69.7% | 84.4% | 0.762 |
-| + Arabic normalisation | 76.9% | 90.7% | 0.828 |
-| **+ light stemming (used here)** | **78.2%** | **92.2%** | **0.844** |
+| + Arabic normalisation | 76.9% | 90.7% | 0.829 |
+| **+ light stemming (used here)** | **78.3%** | **92.2%** | **0.845** |
 
 Handling Arabic properly halves the share of questions whose passage is missing from the top five, from 15.6% to 7.8%.
 

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101512">
+<title>Arabic document search | Alezz Aldumaini</title>
+<meta name="description" content="Ask a question in Arabic and compare search that understands Arabic word forms with search that only matches exact words.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Arabic document search">
+<meta property="og:description" content="Ask a question in Arabic and compare search that understands Arabic word forms with search that only matches exact words.">
+<meta property="og:url" content="https://aalezz.github.io/demos/arabic-search/">
+<link rel="canonical" href="https://aalezz.github.io/demos/arabic-search/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101512'/%3E%3Ctext x='6' y='23' font-family='monospace' font-size='20' fill='%23c6f47b'%3EA.%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<style>
+[dir=rtl]{font-family:Tahoma,Arial,sans-serif;line-height:1.8}
+.ask{display:flex;gap:10px}
+.ask input{margin:0;font-size:18px}
+.ask .btn{white-space:nowrap}
+.hit{border-top:1px solid var(--line);padding:14px 0 4px}
+.hit h3{margin:0 0 4px;font-size:15px;color:var(--mint)}
+.hit p{margin:0 0 10px}
+mark{background:#c6f47b33;color:inherit;border-bottom:2px solid var(--mint);padding:0 1px}
+.terms{display:flex;gap:6px;flex-wrap:wrap;min-height:31px;margin-bottom:14px}
+.terms span{border:1px solid var(--line);border-radius:4px;padding:3px 9px;color:var(--muted);font-size:13px}
+details{margin-top:16px}
+summary{cursor:pointer;color:var(--muted);font-size:14px}
+textarea{font-family:Tahoma,Arial,sans-serif}
+@media(max-width:560px){.ask{flex-direction:column}}
+</style>
+</head>
+<body>
+<header class="top"><nav class="nav wrap" aria-label="Main navigation"><a class="brand" href="https://aalezz.github.io/"><span class="mark">A.</span> Alezz Aldumaini</a><a class="pill" href="https://github.com/Aalezz/rag-knowledge-assistant">View the code ↗</a></nav></header>
+<main class="wrap">
+<div class="head"><div class="eyebrow">Live demo / Arabic search</div><h1>Search that reads&nbsp;Arabic</h1><p>Arabic joins small words to nouns and changes their endings, so exact matching misses good answers. This is the search step of my AI Knowledge Assistant, next to a plain search. It runs in your browser.</p></div>
+<section class="panel">
+<h2><label for="question" style="font-size:inherit;color:inherit">Ask a question about the document</label></h2>
+<form class="ask" id="form" dir="rtl"><input id="question" type="text" lang="ar" autocomplete="off" maxlength="300"><button class="btn" lang="ar">ابحث</button></form>
+<div class="choices" id="samples" dir="rtl" lang="ar" style="margin-top:14px"></div>
+<details><summary>See the document, or paste your own</summary>
+<label for="document" style="margin-top:12px">A company policy written for this demo. Text you paste stays in your browser.</label>
+<textarea id="document" rows="12" dir="auto"></textarea></details>
+</section>
+<div class="halves" aria-live="polite">
+<section class="panel"><h2>Arabic-aware search</h2><p class="muted small">Words it looks for, after cleaning:</p><div class="terms" id="arabicTerms" dir="rtl"></div><div id="arabicHits" dir="rtl" lang="ar"></div></section>
+<section class="panel"><h2>Plain search</h2><p class="muted small">Words it looks for, as typed:</p><div class="terms" id="plainTerms" dir="rtl"></div><div id="plainHits" dir="rtl" lang="ar"></div></section>
+</div>
+<section class="panel">
+<h2>How much does it help?</h2>
+<div class="stats">
+<div><b>84.4% → 92.2%</b><span>of 10,414 Arabic questions have the right passage in the top five</span></div>
+<div><b>5,731</b><span>passages of Saudi regulations searched</span></div>
+</div>
+<p class="muted small">The test questions reuse the wording of the passages, so read this as a comparison of the two methods. It is still word matching: ask "متى يُصرف الراتب؟" and it misses the article that says "الرواتب". The full app adds search by meaning for that, then Claude writes the answer with its sources. <a href="https://github.com/Aalezz/rag-knowledge-assistant">See the code</a>.</p>
+</section>
+</main>
+<footer class="footer wrap"><span>Alezz Aldumaini · AI Engineer</span><a href="https://aalezz.github.io/#work">More projects</a></footer>
+<script type="module">
+import { arabicAware, search, split, splitOnSpaces } from './search.js';
+
+const QUESTIONS = ['كم مدة الإجازات السنوية للموظفين؟', 'هل التأمين الصحي يشمل الأبناء؟', 'كيف أستعيد مصاريف السفر؟', 'كيف يحسب أجر الساعات الإضافية؟', 'لمن أسلم الجهاز والبطاقة؟'];
+const $ = (id) => document.getElementById(id);
+const element = (tag, properties, ...children) => {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+};
+
+function highlight(text, terms, tokenize) {
+  return text.split(/(\s+)/).map((word) => (tokenize(word).some((token) => terms.has(token)) ? element('mark', { textContent: word }) : word));
+}
+
+function show(name, passages, question, tokenize) {
+  const terms = new Set(tokenize(question));
+  $(`${name}Terms`).replaceChildren(...[...terms].map((term) => element('span', { textContent: term })));
+  const hits = search(passages.map((p) => p.text), question, tokenize);
+  $(`${name}Hits`).replaceChildren(...(hits.length
+    ? hits.map(({ index }) => element('div', { className: 'hit' },
+      element('h3', { textContent: passages[index].title || `الفقرة ${index + 1}` }),
+      element('p', {}, ...highlight(passages[index].text, terms, tokenize))))
+    : [element('p', { className: 'error', textContent: 'لا توجد نتائج' })]));
+}
+
+function render() {
+  const passages = split($('document').value);
+  const question = $('question').value;
+  show('arabic', passages, question, arabicAware);
+  show('plain', passages, question, splitOnSpaces);
+}
+
+$('form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  render();
+});
+$('document').addEventListener('input', render);
+$('samples').append(...QUESTIONS.map((question) => {
+  const button = element('button', { type: 'button', textContent: question });
+  button.addEventListener('click', () => {
+    $('question').value = question;
+    render();
+  });
+  return button;
+}));
+const response = await fetch('sample.txt');
+if (response.ok) $('document').value ||= (await response.text()).trim();
+$('question').value ||= QUESTIONS[0];
+render();
+</script>
+</body>
+</html>
