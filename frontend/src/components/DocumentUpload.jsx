@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { uploadDocument } from '../api';
 
-export default function DocumentUpload({ onUploadSuccess }) {
+export default function DocumentUpload() {
   const [dragging, setDragging]   = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded]   = useState([]);
@@ -13,10 +13,10 @@ export default function DocumentUpload({ onUploadSuccess }) {
     setUploading(true);
     try {
       const result = await uploadDocument(file);
-      setUploaded((prev) => [...prev, { name: file.name, chunks: result.chunks_indexed }]);
-      onUploadSuccess && onUploadSuccess(result);
+      if (result.already_indexed) setError('This document is already indexed.');
+      else setUploaded((prev) => [...prev, { name: file.name, chunks: result.chunks_indexed }]);
     } catch (e) {
-      setError(e.response?.data?.detail || 'Upload failed.');
+      setError(e.message);
     } finally {
       setUploading(false);
     }
@@ -60,7 +60,7 @@ export default function DocumentUpload({ onUploadSuccess }) {
         <input
           ref={inputRef} type="file" accept=".pdf,.docx,.txt"
           style={{ display: 'none' }}
-          onChange={(e) => e.target.files[0] && handleFile(e.target.files[0])}
+          onChange={(e) => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = ''; }}
         />
       </div>
       {error && <p style={s.error}>{error}</p>}

@@ -1,0 +1,41 @@
+{
+  "dataset": "ArabLegalEval MCQs",
+  "commit": "7e9530039324a45cf7b585b618663e3359ed589c",
+  "passages": 5731,
+  "questions": 10414,
+  "methods": {
+    "bm25, split on spaces": {
+      "recall@1": 0.6969,
+      "recall@5": 0.8437,
+      "recall@5_ci95": [
+        0.8363,
+        0.8508
+      ],
+      "recall@10": 0.876,
+      "mrr@10": 0.7615,
+      "ms_per_query": 3.13
+    },
+    "bm25, normalised": {
+      "recall@1": 0.7685,
+      "recall@5": 0.9065,
+      "recall@5_ci95": [
+        0.9004,
+        0.9124
+      ],
+      "recall@10": 0.932,
+      "mrr@10": 0.8284,
+      "ms_per_query": 0.54
+    },
+    "bm25, normalised + light stemming": {
+      "recall@1": 0.7822,
+      "recall@5": 0.9221,
+      "recall@5_ci95": [
+        0.917,
+        0.9273
+      ],
+      "recall@10": 0.949,
+      "mrr@10": 0.844,
+      "ms_per_query": 1.0
+    }
+  }
+}

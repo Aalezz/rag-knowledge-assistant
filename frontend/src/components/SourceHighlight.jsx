@@ -20,11 +20,11 @@ export default function SourceHighlight({ sources }) {
       {sources.map((src, i) => (
         <div key={i} style={s.card}>
           <div style={s.header} onClick={() => setExpanded(expanded === i ? null : i)}>
-            <span style={s.name}>📄 {src.source}</span>
-            <span style={s.page}>{src.page > 0 ? `Page ${src.page}` : 'Page 1'} {expanded === i ? '▲' : '▼'}</span>
+            <span style={s.name}>[{src.number}] <bdi>{src.source}</bdi>{src.article && <> · <bdi>{src.article}</bdi></>}</span>
+            <span style={s.page}>Page {src.page} {expanded === i ? '▲' : '▼'}</span>
           </div>
           {expanded === i && (
-            <div style={s.body}><em>"{src.content}..."</em></div>
+            <div dir="auto" style={{ ...s.body, whiteSpace: 'pre-wrap' }}>{src.content}</div>
           )}
         </div>
       ))}

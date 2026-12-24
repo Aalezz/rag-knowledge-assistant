@@ -1,0 +1,3 @@
+# Needed only for dense (embedding) search.
+-r requirements.txt
+sentence-transformers==6.3.0
