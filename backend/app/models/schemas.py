@@ -1,28 +1,29 @@
-from pydantic import BaseModel
-from typing import Optional, List
+from pydantic import BaseModel, Field
+
 
 class QueryRequest(BaseModel):
-    question: str
-    session_id: str = "default"
+    question: str = Field(min_length=1, max_length=4000)
+    session_id: str = Field(min_length=8, max_length=100, pattern=r"^[\w-]+$")
 
-class SourceDocument(BaseModel):
-    content: str
+
+class Source(BaseModel):
+    number: int
     source: str
-    page: int = 0
-    chunk_id: Optional[int] = None
+    page: int
+    article: str = ""
+    content: str
+
 
 class ChatResponse(BaseModel):
     answer: str
-    sources: List[SourceDocument]
-    session_id: str
+    sources: list[Source]
+    invalid_citations: list[int]
+    usage: dict[str, int]
+    cached: bool
+
 
 class IngestResponse(BaseModel):
-    status: str
+    document_id: str
     filename: str
     chunks_indexed: int
-
-class EvalRequest(BaseModel):
-    question: str
-    answer: str
-    contexts: List[str]
-    ground_truth: Optional[str] = None
+    already_indexed: bool = False

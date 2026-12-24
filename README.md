@@ -1,172 +1,81 @@
-# 🧠 AI Knowledge Assistant — RAG System
+# AI Knowledge Assistant
 
-A production-level **Retrieval-Augmented Generation (RAG)** system that lets users upload documents and ask questions about them using AI.
+Ask questions about your PDF, DOCX and TXT files in Arabic or English. Answers stream from Claude and cite the page and, for regulations, the article (المادة) they came from.
 
-Powered by **Claude (Anthropic)** · Built with **FastAPI · LangChain · ChromaDB · Redis · React**
+**Stack:** FastAPI · Claude · hybrid search (BM25 + ChromaDB) · Redis · React · Docker · Prometheus metrics · GitHub Actions
 
----
+## Results
 
-## 🚀 Features
+Retrieval on **10,414 Arabic questions** over **5,731 passages** of Saudi regulations, from [ArabLegalEval](https://github.com/Thiqah/ArabLegalEval):
 
-- 📄 Upload PDF, DOCX, and TXT documents
-- 🔍 Semantic search with vector embeddings
-- 🤖 Context-aware Q&A powered by **Claude (claude-sonnet-4-5)**
-- 💬 Streaming responses token by token
-- 🧠 Conversation memory per session (Redis)
-- 📚 Source highlighting — see exactly where the answer came from
-- ⚡ Response caching with Redis
-- 🐳 Fully Dockerized deployment
+| Lexical search | Recall@1 | Recall@5 | MRR@10 |
+|---|---|---|---|
+| Split on spaces | 69.7% | 84.4% | 0.762 |
+| + Arabic normalisation | 76.9% | 90.7% | 0.828 |
+| **+ light stemming (used here)** | **78.2%** | **92.2%** | **0.844** |
 
----
+Handling Arabic properly halves the share of questions whose passage is missing from the top five, from 15.6% to 7.8%.
 
-## 🏗️ Architecture
+**How to read this.** The questions were generated from the passages and reuse their wording, which helps lexical search. Use the table to compare methods, not as accuracy on real users' questions. Not measured yet: dense and hybrid search on this data, and the quality of the generated answers. To measure the first two:
 
-```
-Frontend (React)
-      ↓
-FastAPI Backend
-      ↓
-RAG Pipeline (LangChain)
-   ├── ChromaDB  → vector search
-   ├── Claude API → answer generation
-   └── Redis     → memory + cache
-```
-
----
-
-## ⚙️ Tech Stack
-
-| Layer | Tool |
-|-------|------|
-| Backend | FastAPI + Python 3.11 |
-| RAG Orchestration | LangChain |
-| LLM | Claude claude-sonnet-4-5 (Anthropic) |
-| Embeddings | OpenAI text-embedding-3-small |
-| Vector DB | ChromaDB |
-| Cache / Memory | Redis |
-| Frontend | React 18 |
-| Deployment | Docker + Docker Compose |
-
-
-
----
-
-## 🛠️ Quick Start
-
-### 1. Clone the repo
 ```bash
-git clone https://github.com/Aalezz/rag-knowledge-assistant.git
-cd rag-knowledge-assistant
+cd backend && pip install -r requirements-dense.txt
+python -m evals.run_retrieval --dense intfloat/multilingual-e5-small
 ```
 
-### 2. Set up environment variables
+CI repeats the lexical evaluation on every pull request and fails if Recall@5 falls below 91.5%.
+
+## How it works
+
+```
+upload ─► extract text ─► split by article ─► SQLite ─┬─► BM25 (Arabic-aware)
+                                                      └─► ChromaDB (multilingual-e5-small)
+
+question ─► history from Redis ─► rewrite follow-ups ─► search both ─► fuse rankings
+                                                                           │
+             tokens, then cited sources ◄─ check citations ◄─ Claude ◄─────┘
+```
+
+- **Memory.** Earlier turns are read from Redis, sent to Claude and used to rewrite follow-up questions before searching. History survives a restart.
+- **Streaming.** Each token is forwarded as Claude produces it.
+- **Grounding.** Only sources the answer cites are shown. A cited number that matches no source is returned in `invalid_citations` and counted in the metrics. If nothing matches, the model is not called.
+- **Cache.** Uploading or deleting a document invalidates earlier answers. Answers that depended on a conversation are never reused in another one.
+- **Operations.** JSON logs, `/health`, and `/metrics` with time to first token, retrieval time, tokens and invalid citations. Upload size limit and optional API key.
+
+## Run it
+
 ```bash
-cp .env.example .env
-```
-Open `.env` and fill in:
-```
-ANTHROPIC_API_KEY=sk-ant-...   ← get from console.anthropic.com
-OPENAI_API_KEY=sk-...          ← get from platform.openai.com (embeddings only)
+cp .env.example .env      # add your ANTHROPIC_API_KEY
+docker compose up --build
 ```
 
-### 3. Run with Docker
+Open http://localhost:3000. The API docs are at http://localhost:8000/docs. The first start downloads the embedding model.
+
+Without Docker, with Redis on port 6379:
+
 ```bash
-docker-compose up --build
+cd backend && pip install -r requirements-dense.txt
+ANTHROPIC_API_KEY=... uvicorn app.main:create_app --factory
+
+cd frontend && npm install && npm run dev
 ```
 
-### 4. Open the app
-- **Frontend:** http://localhost:3000
-- **API Docs:** http://localhost:8000/docs
+Set `EMBEDDING_MODEL=` (empty) for lexical search only, with no model download.
 
----
+## Tests
 
-## 🧪 Run Without Docker
-
-### Backend
 ```bash
-cd backend
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+cd backend && pip install -r requirements-dev.txt && pytest
 ```
 
-### Frontend
-```bash
-cd frontend
-npm install
-npm start
-```
+The tests use a real Redis and ChromaDB, and run the Anthropic SDK against a local server, so they need no API key.
 
-### Redis (required)
-```bash
-docker run -d -p 6379:6379 redis:7-alpine
-```
+## Limits
 
----
+- Scanned documents are rejected with a message; there is no OCR yet.
+- Everyone who can reach the API searches the same documents. There are no user accounts.
+- The BM25 index lives in memory, so run one backend process.
 
-## 📡 API Endpoints
+## Author
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/v1/ingest` | Upload a document |
-| POST | `/api/v1/chat` | Ask a question |
-| POST | `/api/v1/chat/stream` | Streaming Q&A |
-| DELETE | `/api/v1/chat/{session_id}` | Clear session memory |
-| POST | `/api/v1/eval` | Evaluate response quality |
-| GET | `/health` | Health check |
-
-Interactive docs: **http://localhost:8000/docs**
-
----
-
-## 📁 Project Structure
-
-```
-rag-knowledge-assistant/
-├── backend/
-│   ├── app/
-│   │   ├── main.py               # FastAPI app
-│   │   ├── config.py             # Settings + env vars
-│   │   ├── api/routes/           # ingest, chat, eval
-│   │   ├── core/
-│   │   │   ├── ingestion/        # loader, chunker, embedder
-│   │   │   ├── generation/       # rag_chain (Claude), prompts
-│   │   │   └── memory/           # Redis conversation memory
-│   │   ├── models/schemas.py
-│   │   └── utils/cache.py
-│   └── requirements.txt
-├── frontend/
-│   └── src/
-│       ├── App.jsx
-│       ├── api.js
-│       └── components/
-│           ├── ChatWindow.jsx
-│           ├── DocumentUpload.jsx
-│           └── SourceHighlight.jsx
-├── docker-compose.yml
-├── Dockerfile.backend
-├── Dockerfile.frontend
-├── .env.example
-└── README.md
-```
-
----
-
-## 🔑 Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `ANTHROPIC_API_KEY` | Claude API key — **required** |
-| `OPENAI_API_KEY` | OpenAI key for embeddings — **required** |
-| `LLM_MODEL` | Claude model (default: `claude-sonnet-4-5`) |
-| `EMBEDDING_MODEL` | Embedding model (default: `text-embedding-3-small`) |
-| `CHUNK_SIZE` | Document chunk size (default: `1024`) |
-| `REDIS_URL` | Redis connection (default: `redis://redis:6379`) |
-
----
-
-## 👨‍💻 Author
-
-**Alezz Aldumaini** — AI Engineer
-- 🌐 Portfolio: [aalezz.github.io](https://aalezz.github.io)
-- 🐙 GitHub: [github.com/Aalezz](https://github.com/Aalezz)
-- 📧 Email: alezz.aldumaini@gmail.com
+Alezz Aldumaini · [Portfolio](https://aalezz.github.io) · [alezz.aldumaini@gmail.com](mailto:alezz.aldumaini@gmail.com)

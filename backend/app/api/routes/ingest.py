@@ -1,33 +1,66 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from app.core.ingestion.loader import DocumentLoader
-from app.core.ingestion.chunker import DocumentChunker
-from app.core.ingestion.embedder import VectorStoreManager
+import asyncio
+import hashlib
+import os
+import tempfile
+from pathlib import Path
+
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+
+from app.core.ingestion.loader import SUPPORTED, UnreadableDocument, load_pages
 from app.models.schemas import IngestResponse
-import tempfile, shutil, os
 
-router  = APIRouter()
-loader  = DocumentLoader()
-chunker = DocumentChunker()
-vs_mgr  = VectorStoreManager()
+router = APIRouter()
 
-ALLOWED = {".pdf", ".docx", ".txt"}
+
+def _index(state, data: bytes, filename: str, suffix: str) -> IngestResponse:
+    document_id = hashlib.sha256(data).hexdigest()[:24]
+    with state.ingest_lock:
+        existing = state.retriever.store.has_document(document_id)
+        if existing:
+            return IngestResponse(
+                document_id=document_id, filename=filename, chunks_indexed=existing, already_indexed=True
+            )
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            tmp.write(data)
+        try:
+            chunks = state.chunker.chunk(load_pages(tmp.name), filename, document_id)
+        finally:
+            os.unlink(tmp.name)
+        state.retriever.add(chunks)
+    return IngestResponse(document_id=document_id, filename=filename, chunks_indexed=len(chunks))
+
 
 @router.post("/ingest", response_model=IngestResponse)
-async def ingest_document(file: UploadFile = File(...)):
-    ext = os.path.splitext(file.filename)[1].lower()
-    if ext not in ALLOWED:
-        raise HTTPException(400, f"File type '{ext}' not supported. Use PDF, DOCX, or TXT.")
-
-    with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
-        shutil.copyfileobj(file.file, tmp)
-        tmp_path = tmp.name
-
+async def ingest(request: Request, file: UploadFile = File(...)):
+    state = request.app.state
+    filename = Path(file.filename or "document").name
+    suffix = Path(filename).suffix.lower()
+    if suffix not in SUPPORTED:
+        raise HTTPException(415, f"Unsupported file type '{suffix}'. Use PDF, DOCX or TXT.")
+    limit = state.settings.max_upload_mb * 1024 * 1024
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, f"The file is larger than {state.settings.max_upload_mb} MB.")
     try:
-        docs   = loader.load(tmp_path)
-        chunks = chunker.chunk(docs)
-        vs_mgr.ingest(chunks)
-        return IngestResponse(status="success", filename=file.filename, chunks_indexed=len(chunks))
-    except Exception as e:
-        raise HTTPException(500, str(e))
-    finally:
-        os.unlink(tmp_path)
+        return await asyncio.to_thread(_index, state, data, filename, suffix)
+    except UnreadableDocument as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@router.get("/documents")
+async def documents(request: Request) -> list[dict]:
+    return request.app.state.retriever.store.documents()
+
+
+@router.delete("/documents/{document_id}")
+async def delete_document(document_id: str, request: Request) -> dict:
+    state = request.app.state
+
+    def remove() -> int:
+        with state.ingest_lock:
+            return state.retriever.remove_document(document_id)
+
+    removed = await asyncio.to_thread(remove)
+    if not removed:
+        raise HTTPException(404, "Document not found.")
+    return {"document_id": document_id, "chunks_removed": removed}

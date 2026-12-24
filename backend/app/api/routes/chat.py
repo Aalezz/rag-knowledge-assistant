@@ -1,77 +1,47 @@
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
-from app.models.schemas import QueryRequest, ChatResponse, SourceDocument
-from app.core.ingestion.embedder import VectorStoreManager
-from app.core.generation.rag_chain import RAGPipeline
-from app.core.memory.conversation import ConversationMemory
-from app.utils.cache import SemanticCache
 import json
+import logging
 
-router  = APIRouter()
-vs_mgr  = VectorStoreManager()
-memory  = ConversationMemory()
-cache   = SemanticCache()
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
+from app.models.schemas import ChatResponse, QueryRequest
 
-def get_pipeline() -> RAGPipeline:
-    return RAGPipeline(vs_mgr.load())
+router = APIRouter()
+log = logging.getLogger("rag")
+FAILURE = "The answer could not be generated. Try again in a moment."
 
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat(request: QueryRequest):
-    cached = await cache.get(request.question)
-    if cached:
-        return ChatResponse(**cached)
-
+async def chat(body: QueryRequest, request: Request):
+    result = None
     try:
-        result  = await get_pipeline().query(request.question)
-        answer  = result["answer"]
-        sources = [
-            SourceDocument(
-                content=doc.page_content[:300],
-                source=doc.metadata.get("source", "unknown"),
-                page=doc.metadata.get("page", 0),
-                chunk_id=doc.metadata.get("chunk_id"),
-            )
-            for doc in result["source_documents"]
-        ]
-        await memory.add_turn(request.session_id, request.question, answer)
-        response = ChatResponse(answer=answer, sources=sources, session_id=request.session_id)
-        await cache.set(request.question, response.dict())
-        return response
-    except Exception as e:
-        raise HTTPException(500, str(e))
+        async for event in request.app.state.pipeline.answer(body.question, body.session_id):
+            if event.get("done"):
+                result = event
+    except Exception as error:
+        log.exception("chat failed")
+        raise HTTPException(502, FAILURE) from error
+    return result
 
 
 @router.post("/chat/stream")
-async def stream_chat(request: QueryRequest):
-    async def event_generator():
+async def stream_chat(body: QueryRequest, request: Request):
+    """Server-sent events: one per token as Claude writes it, then a final event with the sources."""
+
+    async def events():
         try:
-            result  = await get_pipeline().query(request.question)
-            answer  = result["answer"]
-            sources = [
-                {
-                    "content":  doc.page_content[:300],
-                    "source":   doc.metadata.get("source", "unknown"),
-                    "page":     doc.metadata.get("page", 0),
-                    "chunk_id": doc.metadata.get("chunk_id"),
-                }
-                for doc in result["source_documents"]
-            ]
-            await memory.add_turn(request.session_id, request.question, answer)
+            async for event in request.app.state.pipeline.answer(body.question, body.session_id):
+                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        except Exception:
+            log.exception("stream failed")
+            yield f"data: {json.dumps({'error': FAILURE})}\n\n"
 
-            for token in answer.split(" "):
-                yield f"data: {json.dumps({'token': token + ' '})}\n\n"
-
-            yield f"data: {json.dumps({'sources': sources, 'done': True})}\n\n"
-
-        except Exception as e:
-            yield f"data: {json.dumps({'error': str(e)})}\n\n"
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
 
 
 @router.delete("/chat/{session_id}")
-async def clear_session(session_id: str):
-    await memory.clear(session_id)
-    return {"status": "cleared", "session_id": session_id}
+async def clear_session(session_id: str, request: Request):
+    await request.app.state.pipeline.memory.clear(session_id)
+    return {"status": "cleared"}

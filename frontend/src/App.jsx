@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import DocumentUpload from './components/DocumentUpload';
 import ChatWindow from './components/ChatWindow';
 
-const SESSION_ID = `session_${Date.now()}`;
+const SESSION_ID = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 export default function App() {
-  const [docsReady, setDocsReady] = useState(false);
-
   const s = {
     app:     { display: 'flex', height: '100vh', background: '#0d1117', color: '#e6edf3' },
     sidebar: { width: '280px', borderRight: '1px solid #30363d', display: 'flex', flexDirection: 'column', background: '#161b22' },
@@ -26,14 +24,14 @@ export default function App() {
           <div style={s.sub}>Powered by Claude · Anthropic</div>
         </div>
 
-        <DocumentUpload onUploadSuccess={() => setDocsReady(true)} />
+        <DocumentUpload />
 
         <div style={s.tip}>
           <p><strong>💡 Tips</strong></p>
           <p style={{ marginTop: '6px' }}>• Upload multiple documents</p>
           <p>• Ask specific questions</p>
           <p>• Click sources to see context</p>
-          <p>• Claude handles large docs well</p>
+          <p>• Ask in Arabic or English</p>
         </div>
 
         <div style={s.powered}>

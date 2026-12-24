@@ -12,38 +12,23 @@ export default function ChatWindow({ sessionId }) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const send = () => {
+  const updateLast = (change) => setMessages((prev) => [...prev.slice(0, -1), change(prev[prev.length - 1])]);
+
+  const send = async () => {
     if (!input.trim() || loading) return;
     const question = input.trim();
     setInput('');
     setLoading(true);
-    setMessages((prev) => [...prev, { role: 'user', content: question }]);
-    setMessages((prev) => [...prev, { role: 'assistant', content: '', sources: [] }]);
-
-    streamMessage(
-      question, sessionId,
-      (token) => setMessages((prev) => {
-        const u = [...prev];
-        u[u.length - 1].content += token;
-        return u;
-      }),
-      (sources) => {
-        setMessages((prev) => {
-          const u = [...prev];
-          u[u.length - 1].sources = sources;
-          return u;
-        });
-        setLoading(false);
-      },
-      (err) => {
-        setMessages((prev) => {
-          const u = [...prev];
-          u[u.length - 1].content = `Error: ${err}`;
-          return u;
-        });
-        setLoading(false);
-      }
-    );
+    setMessages((prev) => [...prev, { role: 'user', content: question }, { role: 'assistant', content: '', sources: [] }]);
+    try {
+      const result = await streamMessage(question, sessionId, (token) =>
+        updateLast((message) => ({ ...message, content: message.content + token })));
+      updateLast((message) => ({ ...message, sources: result.sources }));
+    } catch (error) {
+      updateLast((message) => ({ ...message, content: `Error: ${error.message}` }));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const s = {
@@ -82,7 +67,7 @@ export default function ChatWindow({ sessionId }) {
         )}
         {messages.map((msg, i) => (
           <div key={i} style={msg.role === 'user' ? s.user : s.bot}>
-            <div style={{ whiteSpace: 'pre-wrap' }}>
+            <div dir="auto" style={{ whiteSpace: 'pre-wrap' }}>
               {msg.content}
               {msg.role === 'assistant' && loading && i === messages.length - 1 && (
                 <span style={s.cursor} />
@@ -99,6 +84,8 @@ export default function ChatWindow({ sessionId }) {
       <div style={s.footer}>
         <input
           style={s.input}
+          dir="auto"
+          aria-label="Question"
           placeholder="Ask a question about your documents..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
