@@ -2,8 +2,6 @@
 
 Ask questions about your PDF, DOCX and TXT files in Arabic or English. Answers stream from Claude and cite the page and, for regulations, the article (المادة) they came from.
 
-**[Try the Arabic search in your browser](https://aalezz.github.io/demos/arabic-search/)**. The demo runs the search step only.
-
 **[Run the whole assistant in Colab](https://colab.research.google.com/github/Aalezz/rag-knowledge-assistant/blob/main/colab.ipynb)**. It starts the real backend with a free local model, so you need no API key.
 
 **Stack:** FastAPI · Claude · hybrid search (BM25 + ChromaDB) · Redis · React · Docker · Prometheus metrics · GitHub Actions
