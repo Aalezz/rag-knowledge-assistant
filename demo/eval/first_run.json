@@ -1,0 +1,14 @@
+{
+  "questions": 77,
+  "note": "First run on the test questions, before the words they showed to be missing were added to the lexicon.",
+  "ordinary_search": {
+    "first": 0.49,
+    "top3": 0.65,
+    "top5": 0.77
+  },
+  "assistant": {
+    "first": 0.81,
+    "top3": 0.94,
+    "top5": 0.95
+  }
+}

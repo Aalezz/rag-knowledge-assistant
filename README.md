@@ -6,7 +6,21 @@ Ask questions about your PDF, DOCX and TXT files in Arabic or English. Answers s
 
 **Stack:** FastAPI · Claude · hybrid search (BM25 + ChromaDB) · Redis · React · Docker · Prometheus metrics · GitHub Actions
 
-## Results
+## Saudi Labor Law assistant
+
+**[Open it](https://aalezz.github.io/demos/labor-law/)**. Ask in everyday Arabic ("فصلوني بدون سبب", "كيف ينحسب الأوفرتايم؟") or simple English and get the article that answers, word for word, with its number. It also calculates the end-of-service award. It runs in the browser from the 249 articles published by the [Ministry of Human Resources](https://www.hrsd.gov.sa/knowledge-centre/decisions-and-regulations/regulation-and-procedures/%D9%86%D8%B8%D8%A7%D9%85-%D8%A7%D9%84%D8%B9%D9%85%D9%84), and says so when a question is outside the law. It quotes the law and writes no answer of its own; the full application below adds written answers.
+
+| Correct article, on 77 test questions | First result | In the top 3 |
+|---|---|---|
+| Ordinary Arabic search | 49% | 65% |
+| **Assistant, first run** | **81%** | **94%** |
+| Assistant now, after adding the words those questions showed to be missing | 96% | 99% |
+
+The first run is the fair number, because the last row was improved with the same questions. 41 questions were written for this project and kept aside during development, 22 follow the topics and article references of the Ministry of Justice's guide to labour courts, and 14 are from the Ministry of Human Resources' guide. None come from real users. Run it yourself with `node demo/eval/run.mjs`.
+
+What makes the difference: a lexicon that maps everyday words to the law's words, a short heading for each article, and holding back the rules for sailors, miners, minors and women unless the question is about them.
+
+## Results of the search step on a larger set
 
 Retrieval on **10,414 Arabic questions** over **5,731 passages** of Saudi regulations, from [ArabLegalEval](https://github.com/Thiqah/ArabLegalEval):
 
